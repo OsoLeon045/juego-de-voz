@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego de Pronunciación - Flask</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .level-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .level-badge.facil {
+            background: #4ade80;
+            color: white;
+        }
+
+        .level-badge.medio {
+            background: #fbbf24;
+            color: white;
+        }
+
+        .level-badge.dificil {
+            background: #f87171;
+            color: white;
+        }
+
+        .screen {
+            display: none;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        .word-display {
+            font-size: 3em;
+            font-weight: bold;
+            color: #667eea;
+            margin: 30px 0;
+            letter-spacing: 2px;
+        }
+
+        .instructions {
+            color: #666;
+            font-size: 1.1em;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.1em;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            margin: 10px;
+        }
+
+        button:hover {
+            background: #764ba2;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .mic-button {
+            background: #f87171;
+            padding: 20px 40px;
+            font-size: 1.2em;
+            border-radius: 50px;
+            animation: pulse 2s infinite;
+        }
+
+        .mic-button.listening {
+            animation: pulse 0.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.7);
+            }
+            50% {
+                box-shadow: 0 0 0 10px rgba(248, 113, 113, 0);
+            }
+        }
+
+        .feedback {
+            font-size: 1.2em;
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: bold;
+            display: none;
+        }
+
+        .feedback.correct {
+            background: #d1fae5;
+            color: #065f46;
+            display: block;
+        }
+
+        .feedback.incorrect {
+            background: #fee2e2;
+            color: #991b1b;
+            display: block;
+        }
+
+        .progress {
+            margin: 30px 0;
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .progress-step {
+            flex: 1;
+            height: 8px;
+            border-radius: 4px;
+            background: #e5e7eb;
+        }
+
+        .progress-step.active {
+            background: #667eea;
+        }
+
+        .progress-step.completed {
+            background: #4ade80;
+        }
+
+        .result-message {
+            font-size: 1.3em;
+            margin: 20px 0;
+            color: #333;
+        }
+
+        .score-container {
+            background: #f3f4f6;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+
+        .score-text {
+            font-size: 2em;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .hint-text {
+            color: #999;
+            font-size: 0.9em;
+            margin-top: 20px;
+            font-style: italic;
+        }
+
+        .recognized-text {
+            background: #f3f4f6;
+            padding: 10px 20px;
+            border-radius: 10px;
+            margin: 15px 0;
+            color: #333;
+            font-size: 1.1em;
+            display: none;
+        }
+
+        .recognized-text.show {
+            display: block;
+        }
+
+        .similarity-bar {
+            background: #e5e7eb;
+            height: 20px;
+            border-radius: 10px;
+            margin: 15px 0;
+            overflow: hidden;
+        }
+
+        .similarity-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #f87171 0%, #fbbf24 50%, #4ade80 100%);
+            width: 0%;
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 0.8em;
+        }
+
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 20px 0;
+        }
+
+        .stat-item {
+            background: #f3f4f6;
+            padding: 15px;
+            border-radius: 10px;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            color: #667eea;
+            font-size: 2em;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- PANTALLA DE INICIO -->
+        <div class="screen active" id="startScreen">
+            <h1>🎤 Juego de Pronunciación</h1>
+            <div class="instructions">
+                <p>¡Bienvenido!</p>
+                <p>Debes pronunciar correctamente las palabras para avanzar.</p>
+                <p>Comenzarás con palabras fáciles, luego pasarás a nivel medio y finalmente a nivel difícil.</p>
+                <p>¡Presiona PLAY para comenzar!</p>
+            </div>
+            <button onclick="iniciarJuego()">▶ PLAY</button>
+            <div class="hint-text">Asegúrate de permitir acceso al micrófono</div>
+        </div>
+
+        <!-- PANTALLA DE JUEGO -->
+        <div class="screen" id="gameScreen">
+            <h1>Pronuncia la palabra</h1>
+            <div class="level-badge" id="levelBadge">Nivel Fácil</div>
+            
+            <div class="progress" id="progress">
+                <div class="progress-step active" id="step1"></div>
+                <div class="progress-step" id="step2"></div>
+                <div class="progress-step" id="step3"></div>
+            </div>
+
+            <div class="word-display" id="wordDisplay">Palabra</div>
+            
+            <div class="instructions">
+                Haz clic en el micrófono y pronuncia la palabra claramente
+            </div>
+
+            <button class="mic-button" id="micButton" onclick="iniciarGrabacion()">
+                🎤 Grabar
+            </button>
+
+            <div class="recognized-text" id="recognizedText"></div>
+            <div class="similarity-bar" id="similarityBar">
+                <div class="similarity-fill" id="similarityFill"></div>
+            </div>
+            <div class="feedback" id="feedback"></div>
+        </div>
+
+        <!-- PANTALLA DE RESULTADO -->
+        <div class="screen" id="resultScreen">
+            <div class="result-message" id="resultMessage"></div>
+            <button onclick="siguienteNivel()">Siguiente Nivel →</button>
+        </div>
+
+        <!-- PANTALLA DE VICTORIA -->
+        <div class="screen" id="victoryScreen">
+            <h1>🎉 ¡FELICIDADES! 🎉</h1>
+            <div class="instructions" style="font-size: 1.3em;">
+                ¡Completaste todos los niveles!
+            </div>
+            <div class="score-container">
+                <div class="score-text">¡GANASTE!</div>
+            </div>
+            
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <div class="stat-label">Total de Intentos</div>
+                    <div class="stat-value" id="totalIntentos">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Palabras Acertadas</div>
+                    <div class="stat-value" id="palabrasAcertadas">0</div>
+                </div>
+                <div class="stat-item" style="grid-column: 1 / -1;">
+                    <div class="stat-label">Precisión</div>
+                    <div class="stat-value" id="precision">0%</div>
+                </div>
+            </div>
+
+            <button onclick="location.reload()">🔄 Jugar de Nuevo</button>
+        </div>
+    </div>
+
+    <script>
+        let mediaRecorder;
+        let audioChunks = [];
+
+        async function iniciarJuego() {
+            try {
+                const response = await fetch('/api/iniciar-juego', {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                if (data.exito) {
+                    mostrarPantalla('gameScreen');
+                    actualizarUI(data);
+                }
+            } catch (error) {
+                alert('Error al iniciar el juego: ' + error);
+            }
+        }
+
+        async function iniciarGrabacion() {
+            const micButton = document.getElementById('micButton');
+            
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = (event) => {
+                    audioChunks.push(event.data);
+                };
+
+                mediaRecorder.onstop = () => {
+                    procesarAudio();
+                    stream.getTracks().forEach(track => track.stop());
+                };
+
+                micButton.textContent = '🎤 Escuchando...';
+                micButton.classList.add('listening');
+                micButton.disabled = true;
+                document.getElementById('recognizedText').classList.remove('show');
+                document.getElementById('feedback').classList.remove('correct', 'incorrect');
+
+                mediaRecorder.start();
+
+                // Detener grabación después de 3 segundos
+                setTimeout(() => {
+                    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                        mediaRecorder.stop();
+                    }
+                }, 3000);
+
+            } catch (error) {
+                alert('Error al acceder al micrófono: ' + error);
+                micButton.textContent = '🎤 Grabar';
+                micButton.classList.remove('listening');
+                micButton.disabled = false;
+            }
+        }
+
+        async function procesarAudio() {
+            const micButton = document.getElementById('micButton');
+            const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+            const formData = new FormData();
+            formData.append('audio', audioBlob, 'audio.wav');
+
+            micButton.textContent = '🎤 Procesando...';
+
+            try {
+                const response = await fetch('/api/procesar-audio', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.exito) {
+                    mostrarResultado(data);
+                } else {
+                    mostrarError(data.mensaje);
+                }
+            } catch (error) {
+                mostrarError('Error al procesar audio: ' + error);
+            } finally {
+                micButton.textContent = '🎤 Grabar';
+                micButton.classList.remove('listening');
+                micButton.disabled = false;
+            }
+        }
+
+        function mostrarResultado(data) {
+            const recognizedText = document.getElementById('recognizedText');
+            const feedback = document.getElementById('feedback');
+            const similarityFill = document.getElementById('similarityFill');
+
+            recognizedText.textContent = `Dijiste: "${data.texto_reconocido}"`;
+            recognizedText.classList.add('show');
+
+            similarityFill.style.width = data.similitud + '%';
+            similarityFill.textContent = data.similitud + '%';
+
+            if (data.correcto) {
+                feedback.className = 'feedback correct';
+                feedback.textContent = '✅ ¡Excelente! Pronunciación correcta';
+                
+                setTimeout(() => {
+                    if (data.juego_completado) {
+                        cargarEstadisticas();
+                        mostrarPantalla('victoryScreen');
+                    } else if (data.proximo_nivel) {
+                        document.getElementById('resultMessage').textContent = 
+                            `¡Nivel completado!\nAvanzando al siguiente nivel...`;
+                        mostrarPantalla('resultScreen');
+                    }
+                }, 2000);
+            } else {
+                feedback.className = 'feedback incorrect';
+                feedback.textContent = `❌ Casi... Intenta de nuevo. La palabra es: "${data.palabra_correcta}"`;
+            }
+        }
+
+        function mostrarError(mensaje) {
+            const feedback = document.getElementById('feedback');
+            feedback.className = 'feedback incorrect';
+            feedback.textContent = '❌ ' + mensaje;
+        }
+
+        async function siguienteNivel() {
+            try {
+                const response = await fetch('/api/nueva-palabra', {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                if (data.exito) {
+                    mostrarPantalla('gameScreen');
+                    actualizarUI(data);
+                    document.getElementById('similarityFill').style.width = '0%';
+                    document.getElementById('similarityFill').textContent = '';
+                }
+            } catch (error) {
+                alert('Error: ' + error);
+            }
+        }
+
+        function actualizarUI(data) {
+            document.getElementById('wordDisplay').textContent = data.palabra;
+            document.getElementById('levelBadge').textContent = `Nivel ${data.nivel.charAt(0).toUpperCase() + data.nivel.slice(1)}`;
+            document.getElementById('levelBadge').className = `level-badge ${data.nivel}`;
+            
+            // Actualizar progreso
+            for (let i = 0; i < 3; i++) {
+                const step = document.getElementById(`step${i + 1}`);
+                step.className = 'progress-step';
+                if (i < data.nivel_numero - 1) {
+                    step.classList.add('completed');
+                } else if (i === data.nivel_numero - 1) {
+                    step.classList.add('active');
+                }
+            }
+        }
+
+        async function cargarEstadisticas() {
+            try {
+                const response = await fetch('/api/estadisticas');
+                const data = await response.json();
+                
+                document.getElementById('totalIntentos').textContent = data.intentos;
+                document.getElementById('palabrasAcertadas').textContent = data.palabras_acertadas;
+                document.getElementById('precision').textContent = data.precision + '%';
+            } catch (error) {
+                console.error('Error cargando estadísticas:', error);
+            }
+        }
+
+        function mostrarPantalla(nombrePantalla) {
+            document.querySelectorAll('.screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+            document.getElementById(nombrePantalla).classList.add('active');
+        }
+    </script>
+</body>
+</html>
